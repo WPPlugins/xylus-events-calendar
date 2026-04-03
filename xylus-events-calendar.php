@@ -3,7 +3,7 @@
  * Plugin Name:       Easy Events Calendar : All-in-One Events Calendar with Social Event, Eventbrite, Meetup, Google & iCal Import Support
  * Plugin URI:        https://xylusthemes.com/plugins/xylus-events-calendar/
  * Description:       Display events from multiple sources in a unified calendar view. Easy Events Calendar supports events imported from Meetup, Eventbrite, Facebook, and WP Event Aggregator. Includes multiple calendar views, filtering, and responsive layouts.
- * Version:           1.0.3
+ * Version:           1.1.0
  * Author:            Xylus Themes
  * Author URI:        https://xylusthemes.com
  * License:           GPL-2.0+
@@ -33,7 +33,7 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 		 * Xylus_Events_Calendar The one true Xylus_Events_Calendar.
 		 */
 		private static $instance;
-		public $common, $xylusec_events_calendar, $admin, $ajax_handler, $widgets;
+		public $common, $xylusec_events_calendar, $admin, $ajax_handler, $widgets, $cpt, $template_loader, $recurrence, $events_list;
 
 		/**
 		 * Main Xylus Events Calendar Instance.
@@ -57,13 +57,16 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 				add_action( 'wp_enqueue_scripts', array( self::$instance, 'xylusec_enqueue_style' ) );
 				add_action( 'wp_enqueue_scripts', array( self::$instance, 'xylusec_enqueue_script' ) );
 				add_filter( 'plugin_action_links_' . plugin_basename(__FILE__), array( self::$instance, 'xylusec_setting_doc_links' ) );
-				register_activation_hook( __FILE__, array( self::$instance, 'xylusec_plugin_set_activation_flag' ) );
 
 				self::$instance->includes();
-				self::$instance->common       = new Xylus_Events_Calendar_Common();
-				self::$instance->admin        = new Xylus_Events_Calendar_Admin();
-				self::$instance->ajax_handler = new Xylus_Events_Calendar_Ajax_Handler();
-				self::$instance->widgets      = new Easy_Events_Calendar_Widgets();
+				self::$instance->common          = new Xylus_Events_Calendar_Common();
+				self::$instance->cpt             = new Xylus_Events_Calendar_CPT();
+				self::$instance->admin           = new Xylus_Events_Calendar_Admin();
+				self::$instance->ajax_handler    = new Xylus_Events_Calendar_Ajax_Handler();
+				self::$instance->widgets         = new Easy_Events_Calendar_Widgets();
+				self::$instance->template_loader = new Xylus_Events_Calendar_Template_Loader();
+				self::$instance->recurrence      = new Xylus_Events_Calendar_Recurrence();
+				self::$instance->events_list     = new Xylus_Events_Calendar_Events_List();
 
 			}
 			return self::$instance;
@@ -88,7 +91,7 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 		 * @since 1.0.0
 		 */
 		public function __clone() {
-			_doing_it_wrong( __FUNCTION__, esc_html__( 'Cheatin&#8217; huh?', 'xylus-events-calendar' ), '1.0.3' );
+			_doing_it_wrong( __FUNCTION__, esc_html__( 'Cheatin&#8217; huh?', 'xylus-events-calendar' ), '1.1.0' );
 		}
 
 		/**
@@ -97,12 +100,7 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 		 * @since 1.0.0
 		 */
 		public function __wakeup() {
-			_doing_it_wrong( __FUNCTION__, esc_html__( 'Cheatin&#8217; huh?', 'xylus-events-calendar' ), '1.0.3' );
-		}
-
-
-		public function xylusec_plugin_set_activation_flag() {
-			update_option( 'xylusec_plugin_activated', true );
+			_doing_it_wrong( __FUNCTION__, esc_html__( 'Cheatin&#8217; huh?', 'xylus-events-calendar' ), '1.1.0' );
 		}
 
 
@@ -117,7 +115,7 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 
 			// Plugin version.
 			if ( ! defined( 'XYLUSEC_VERSION' ) ) {
-				define( 'XYLUSEC_VERSION', '1.0.3' );
+				define( 'XYLUSEC_VERSION', '1.1.0' );
 			}
 
 			// Plugin folder Path.
@@ -161,10 +159,18 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 		private function includes() {
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/xylus-events-calendar-scripts.php';
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-common.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-cpt.php';
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-admin.php';
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-ajax-function.php';
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-list-table.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-events-list.php';
 			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-widgets.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-template-loader.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/admin/class-xylus-events-calendar-recurrence.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/easy-events-calendar-shortcode.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/elementor/register-elementor-widget.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/easy-events-calendar-blocks/block.php';
+			require_once XYLUSEC_PLUGIN_DIR . 'includes/easy-events-calendar-blocks/easy-events-calendar-gutenberg-shortcode.php';
 		}
 
 		/**
@@ -201,6 +207,7 @@ if ( ! class_exists( 'Xylus_Events_Calendar' ) ) :
 			$css_dir = XYLUSEC_PLUGIN_URL . 'assets/css/';
 			wp_enqueue_style('xylus-events-calendar-css', $css_dir . 'xylus-events-calendar.css', false, XYLUSEC_VERSION );
 			wp_enqueue_style('xylus-events-calendar-widget-css', $css_dir . 'xylus-events-calendar-widget.css', false, XYLUSEC_VERSION );
+			wp_enqueue_style('xylus-events-calendar-template-css', $css_dir . 'xylus-events-calendar-template.css', false, XYLUSEC_VERSION );
 			
 			$xylusec_options = get_option( XYLUSEC_WIDGET_OPTIONS, [] );
 			$custom_css = ":root {";
@@ -281,3 +288,31 @@ global $xylusec_errors, $xylusec_success_msg, $xylusec_warnings, $xylusec_info_m
 $xylusec_events_calendar = xylusec_xt_events_calendar();
 $xylusec_errors = $xylusec_warnings = $xylusec_success_msg = $xylusec_info_msg = array();
 
+
+/**
+ * The code that runs during plugin activation.
+ *
+ * @since 1.1.0
+ */
+function xylusec_plugin_activate() {
+    $plugin = xylusec_xt_events_calendar();
+
+    if ( isset( $plugin->cpt ) ) {
+        $plugin->cpt->register_event_post_type();
+        $plugin->cpt->register_event_taxonomy();
+    
+        if ( method_exists( $plugin->cpt, 'eec_add_custom_rewrite_rules' ) ) {
+            $plugin->cpt->eec_add_custom_rewrite_rules();
+        }
+    }
+    flush_rewrite_rules();
+    
+    update_option( 'xylusec_plugin_activated', true );
+}
+register_activation_hook( __FILE__, 'xylusec_plugin_activate' );
+
+
+function xylusec_plugin_deactivate() {
+	flush_rewrite_rules();
+}
+register_deactivation_hook( __FILE__, 'xylusec_plugin_deactivate' );
