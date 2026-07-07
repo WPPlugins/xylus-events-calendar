@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 /**
  * Single event template for Easy Events Calendar (eec_events).
  *
@@ -55,6 +57,7 @@ while ( have_posts() ) : the_post();
 	$xylusec_eec_categories      = $xylusec_events_calendar->common->xylusec_get_event_categories( $xylusec_event_id );
 	$xylusec_eec_venues          = $xylusec_events_calendar->common->xylusec_get_event_venues( $xylusec_event_id );
 	$xylusec_eec_organizers      = $xylusec_events_calendar->common->xylusec_get_event_organizers( $xylusec_event_id );
+	$xylusec_eec_collections     = $xylusec_events_calendar->common->xylusec_get_event_collections( $xylusec_event_id );
 
 	/** Status */
 	$xylusec_status       = ( $xylusec_end_date_str && $xylusec_real_time > $xylusec_end_date_str ) ? 'past' : 'upcoming';
@@ -182,6 +185,7 @@ while ( have_posts() ) : the_post();
 						<div class="eec-single-description">
 							<?php echo wp_kses_post( $xylusec_content ); ?>
 						</div>
+						<?php do_action( 'eec_after_event_description_inner', $xylusec_event_id ); ?>
 					</div>
 
 					<?php if ( ! empty( $xylusec_tags ) ) : ?>
@@ -270,6 +274,33 @@ while ( have_posts() ) : the_post();
 											}
 										}
 										echo wp_kses_post( implode( ', ', $xylusec_cat_links ) );
+										?>
+									</div>
+								</div>
+							</div>
+						<?php endif; ?>
+
+						<!-- Collection -->
+						<?php if ( ! empty( $xylusec_eec_collections ) ) : ?>
+							<div class="event-detail-row">
+								<div class="event-detail-icon">
+									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+									</svg>
+								</div>
+								<div class="event-detail-content">
+									<div class="event-detail-label"><?php esc_html_e( 'Collection', 'xylus-events-calendar' ); ?></div>
+									<div class="event-detail-value">
+										<?php
+										$xylusec_col_links = array();
+										foreach ( $xylusec_eec_collections as $col ) {
+											$xylusec_term = get_term_by( 'slug', $col['slug'], 'eec_collection' );
+											if ( $xylusec_term ) {
+												$xylusec_url = get_term_link( $xylusec_term );
+												$xylusec_col_links[] = sprintf( '<a href="%s">%s</a>', esc_url( $xylusec_url ), esc_html( $col['name'] ) );
+											}
+										}
+										echo wp_kses_post( implode( ', ', $xylusec_col_links ) );
 										?>
 									</div>
 								</div>
@@ -381,6 +412,72 @@ while ( have_posts() ) : the_post();
 							</a>
 						<?php endif; ?>
 
+						<!-- Add to Calendar -->
+						<?php
+						$cal_urls = Xylus_Events_Calendar_iCal::get_calendar_urls( $xylusec_event_id );
+						if ( ! empty( $cal_urls ) ) :
+						?>
+							<div class="event-divider"></div>
+							<div class="eec-add-to-calendar-wrap" style="position: relative;">
+								<button type="button" class="eec-single-register-btn eec-add-to-calendar-btn" onclick="this.nextElementSibling.classList.toggle('show');">
+									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="18" height="18">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+									</svg>
+									<?php esc_html_e( 'Add to Calendar', 'xylus-events-calendar' ); ?>
+								</button>
+								<div class="eec-add-to-calendar-dropdown">
+									<a href="<?php echo esc_url( $cal_urls['google'] ); ?>" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+									<a href="<?php echo esc_url( $cal_urls['yahoo'] ); ?>" target="_blank" rel="noopener noreferrer">Yahoo Calendar</a>
+									<a href="<?php echo esc_url( $cal_urls['ics'] ); ?>">Apple / Outlook (ICS)</a>
+								</div>
+							</div>
+							<style>
+							.eec-add-to-calendar-dropdown {
+								display: none; position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 100;
+								background: #fff; border: 1px solid #eee; border-radius: 8px;
+								box-shadow: 0 4px 15px rgba(0,0,0,0.1); overflow: hidden;
+							}
+							.eec-add-to-calendar-dropdown a {
+								display: block; padding: 12px 15px; color: #334155 !important;
+								text-decoration: none !important; font-size: 14px; font-weight: 500;
+								border-bottom: 1px solid #f1f5f9; outline: none !important; transition: all 0.2s ease;
+							}
+							.eec-add-to-calendar-dropdown a:last-child {
+								border-bottom: none;
+							}
+							.eec-add-to-calendar-dropdown a:hover,
+							.eec-add-to-calendar-dropdown a:focus {
+								background: #f8fafc; color: var(--xec-primary-color, #005AE0) !important;
+								outline: none !important; box-shadow: none !important;
+							}
+							</style>
+							<script>
+							document.addEventListener('click', function(e) {
+								if (!e.target.closest('.eec-add-to-calendar-wrap')) {
+									var dropdowns = document.querySelectorAll('.eec-add-to-calendar-dropdown');
+									dropdowns.forEach(function(d) {
+										d.style.display = 'none';
+										d.classList.remove('show');
+									});
+								}
+							});
+							var calBtn = document.querySelector('.eec-add-to-calendar-btn');
+							if (calBtn) {
+								calBtn.addEventListener('click', function(e) {
+									e.preventDefault();
+									var dropdown = this.nextElementSibling;
+									if (dropdown.style.display === 'none' || dropdown.style.display === '') {
+										dropdown.style.display = 'block';
+									} else {
+										dropdown.style.display = 'none';
+									}
+								});
+								// Remove the inline onclick so it doesn't conflict
+								calBtn.removeAttribute('onclick');
+							}
+							</script>
+						<?php endif; ?>
+
 						<div class="event-divider"></div>
 
 						<!-- Share -->
@@ -394,8 +491,8 @@ while ( have_posts() ) : the_post();
 								<a href="<?php echo esc_url( 'https://www.facebook.com/sharer/sharer.php?u=' . $xylusec_share_url ); ?>" target="_blank" rel="noopener noreferrer" class="event-social-icon facebook" aria-label="<?php esc_attr_e( 'Share on Facebook', 'xylus-events-calendar' ); ?>">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/></svg>
 								</a>
-								<a href="<?php echo esc_url( 'https://twitter.com/intent/tweet?url=' . $xylusec_share_url . '&text=' . $xylusec_share_title ); ?>" target="_blank" rel="noopener noreferrer" class="event-social-icon twitter" aria-label="<?php esc_attr_e( 'Share on Twitter', 'xylus-events-calendar' ); ?>">
-									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
+								<a href="<?php echo esc_url( 'https://x.com/intent/tweet?url=' . $xylusec_share_url . '&text=' . $xylusec_share_title ); ?>" target="_blank" rel="noopener noreferrer" class="event-social-icon x-twitter" aria-label="<?php esc_attr_e( 'Share on X', 'xylus-events-calendar' ); ?>" style="background: #000000;">
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
 								</a>
 								<a href="<?php echo esc_url( 'https://www.linkedin.com/sharing/share-offsite/?url=' . $xylusec_share_url ); ?>" target="_blank" rel="noopener noreferrer" class="event-social-icon linkedin" aria-label="<?php esc_attr_e( 'Share on LinkedIn', 'xylus-events-calendar' ); ?>">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
@@ -438,6 +535,8 @@ while ( have_posts() ) : the_post();
 			<?php endif; ?>
 
 		</div>
+
+		<?php do_action( 'eec_after_event_description', $xylusec_event_id ); ?>
 		
 		<div class="eec-single-wrap">
 			<?php
