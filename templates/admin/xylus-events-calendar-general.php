@@ -105,6 +105,24 @@ $xylusec_options     = get_option( XYLUSEC_OPTIONS, true );
                         </div>
                     </div>
 
+                    <!-- Hide Time -->
+                    <div class="xylusec-setting-row">
+                        <div class="xylusec-inner-section-1">
+                            <label><?php esc_attr_e( 'Hide Time', 'xylus-events-calendar' ); ?></label>
+                            <span class="row-desc"><?php esc_attr_e( 'Hide event time across the calendar, widgets, event lists, and single event details page (displays only the date).', 'xylus-events-calendar' ); ?></span>
+                        </div>
+                        <div class="xylusec-inner-section-2">
+                            <?php $hide_time_val = $xylusec_options['xylusec_hide_time'] ?? 'no'; ?>
+                            <div class="xylusec-filter-card <?php echo $hide_time_val === 'yes' ? 'is-active' : ''; ?>" style="max-width: 450px;">
+                                <span class="xylusec-filter-card-label"><?php esc_html_e( 'Hide Event Time', 'xylus-events-calendar' ); ?></span>
+                                <label class="xylusec-switch">
+                                    <input type="checkbox" class="xylusec-filter-checkbox" id="xylusec_hide_time" name="xylusec_hide_time" value="1" <?php checked( $hide_time_val, 'yes' ); ?>>
+                                    <span class="xylusec-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Show Filters Bar -->
                     <div class="xylusec-setting-row">
                         <div class="xylusec-inner-section-1">
@@ -192,6 +210,17 @@ $xylusec_options     = get_option( XYLUSEC_OPTIONS, true );
                         </div>
                         <div class="xylusec-inner-section-2">
                             <input type="text" id="xylusec_view_details_label" name="xylusec_view_details_label" value="<?php echo esc_attr( $xylusec_options['xylusec_view_details_label'] ?? 'View Details' ); ?>">
+                        </div>
+                    </div>
+
+                    <!-- Event Slug -->
+                    <div class="xylusec-setting-row">
+                        <div class="xylusec-inner-section-1">
+                            <label for="xylusec_event_slug"><?php esc_attr_e( 'Event Slug', 'xylus-events-calendar' ); ?></label>
+                            <span class="row-desc"><?php esc_attr_e( 'Slug for the event. Default: eec-event', 'xylus-events-calendar' ); ?></span>
+                        </div>
+                        <div class="xylusec-inner-section-2">
+                            <input type="text" id="xylusec_event_slug" name="xylusec_event_slug" value="<?php echo esc_attr( ! empty( $xylusec_options['xylusec_event_slug'] ) ? $xylusec_options['xylusec_event_slug'] : 'eec-event' ); ?>">
                         </div>
                     </div>
 
